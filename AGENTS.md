@@ -111,27 +111,24 @@ appimageTools.wrapType2 {
 
 ### 7. 构建验证
 
-每次改动至少执行：
+每次改动至少执行（构建用 `--no-link`，不在仓库里留下 `result-*` 软链）：
 
 ```sh
-nix build .#omp --out-link result-omp
-./result-omp/bin/omp --version
-./result-omp/bin/omp --smoke-test
+nix run .#omp -- --version
+nix run .#omp -- --smoke-test
+nix run .#pi -- --version
 
-nix build .#sjmcl --out-link result-sjmcl
-xvfb-run -a timeout 15 ./result-sjmcl/bin/SJMCL --version
+out=$(nix build --no-link --print-out-paths .#sjmcl)
+xvfb-run -a timeout 15 "$out/bin/SJMCL" --version
 
-nix build .#motrix --out-link result-motrix
-xvfb-run -a timeout 20 ./result-motrix/bin/motrix --version
+out=$(nix build --no-link --print-out-paths .#motrix)
+xvfb-run -a timeout 20 "$out/bin/motrix" --version
 
-nix build .#etcher --out-link result-etcher
-xvfb-run -a timeout 20 ./result-etcher/bin/balena-etcher --version
+out=$(nix build --no-link --print-out-paths .#etcher)
+xvfb-run -a timeout 20 "$out/bin/balena-etcher" --version
 
-nix build .#antigravity --out-link result-antigravity
-xvfb-run -a timeout 20 ./result-antigravity/bin/antigravity --version
-
-nix build .#pi --out-link result-pi
-timeout 30 ./result-pi/bin/pi --version
+out=$(nix build --no-link --print-out-paths .#antigravity)
+xvfb-run -a timeout 20 "$out/bin/antigravity" --version
 ```
 
 GUI 程序会把 `--version` 当作普通参数并打开窗口，`timeout` 返回 124 说明启动成功；其他非零状态才算失败。

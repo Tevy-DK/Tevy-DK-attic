@@ -183,9 +183,11 @@ update_package() {
 }
 
 build_package() {
-  local pkg=$1
+  local pkg=$1 out
   echo "==> nix build .#$pkg"
-  nix build ".#$pkg" --out-link "result-$pkg" --print-build-logs
+  # --no-link keeps the checkout free of result-* symlinks; the store path is
+  # what the smoke tests below execute.
+  out=$(nix build ".#$pkg" --no-link --print-build-logs --print-out-paths)
   # The aarch64 branch is not buildable on an x86_64 runner, but it must at
   # least evaluate after the hash rewrite.  etcher has no arm64 Linux release,
   # so its expression is x86_64-only.
@@ -194,8 +196,8 @@ build_package() {
   fi
 
   case "$pkg" in
-    omp) "./result-$pkg/bin/omp" --version ;;
-    pi) "./result-$pkg/bin/pi" --version ;;
+    omp) "$out/bin/omp" --version ;;
+    pi) "$out/bin/pi" --version ;;
     sjmcl | motrix | etcher | antigravity)
       # These GUI applications ignore --version as a dry-run and start the
       # window instead, so a timeout after a successful launch is expected.
@@ -207,7 +209,7 @@ build_package() {
         etcher) binary=balena-etcher ;;
         antigravity) binary=antigravity ;;
       esac
-      xvfb-run -a timeout 15 "./result-$pkg/bin/$binary" --version || status=$?
+      xvfb-run -a timeout 15 "$out/bin/$binary" --version || status=$?
       if ((status != 0 && status != 124)); then
         echo "$pkg failed to start (status $status)" >&2
         return "$status"

@@ -43,18 +43,18 @@ nix shell git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#antigravity -c antigrav
 nix shell git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#pi -c pi --version
 ```
 
-本地开发时用短属性：
+本地开发时用短属性（`--no-link` 不在仓库里留下 `result-*` 软链）：
 
 ```sh
-nix build .#omp --out-link result-omp
-nix build .#sjmcl --out-link result-sjmcl
-nix build .#motrix --out-link result-motrix
-nix build .#etcher --out-link result-etcher
-nix build .#antigravity --out-link result-antigravity
-nix build .#pi --out-link result-pi
+nix build --no-link .#omp
+nix build --no-link .#sjmcl
+nix build --no-link .#motrix
+nix build --no-link .#etcher
+nix build --no-link .#antigravity
+nix build --no-link .#pi
 ```
 
-`result-*` 是 `nix build` 生成的 store 软链，已在 `.gitignore` 里；不需要时直接删除，重新构建会再生成。
+想直接运行就用 `nix run`，同样不产生链接：`nix run .#omp -- --version`。
 
 ### Flake + overlay
 
