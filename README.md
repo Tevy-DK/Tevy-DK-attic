@@ -6,13 +6,13 @@
 
 | 属性 | 版本 | 上游 | 产物 | 平台 |
 | --- | --- | --- | --- | --- |
-| `omp` | 19.1.1 | [can1357/oh-my-pi](https://github.com/can1357/oh-my-pi) | `omp-linux-{x64,arm64}` | `x86_64-linux`, `aarch64-linux` |
-| `chatgpt` | 26.1117.41037 | [OpenAI APT 仓库](https://persistent.oaistatic.com/codex-app-prod/linux/deb) | `chatgpt_26.1117.41037_{amd64,arm64}.deb` | `x86_64-linux`, `aarch64-linux` |
+| `omp` | 19.2.1 | [can1357/oh-my-pi](https://github.com/can1357/oh-my-pi) | `omp-linux-{x64,arm64}` | `x86_64-linux`, `aarch64-linux` |
+| `chatgpt` | 26.1120.50957 | [OpenAI APT 仓库](https://persistent.oaistatic.com/codex-app-prod/linux/deb) | `chatgpt_26.1120.50957_{amd64,arm64}.deb` | `x86_64-linux`, `aarch64-linux` |
 | `sjmcl` | 1.4.1 | [UNIkeEN/SJMCL](https://github.com/UNIkeEN/SJMCL) | `SJMCL_1.4.1_linux_{x86_64,aarch64}_portable` | `x86_64-linux`, `aarch64-linux` |
-| `motrix` | 2.4.5 | [agalwood/Motrix](https://github.com/agalwood/Motrix) | `Motrix-2.4.5-{x86_64,arm64}.AppImage` | `x86_64-linux`, `aarch64-linux` |
+| `motrix` | 2.4.7 | [agalwood/Motrix](https://github.com/agalwood/Motrix) | `Motrix-2.4.7-{x86_64,arm64}.AppImage` | `x86_64-linux`, `aarch64-linux` |
 | `etcher` | 2.1.9 | [balena-io/etcher](https://github.com/balena-io/etcher) | `balena-etcher_2.1.9_amd64.deb` | `x86_64-linux` |
-| `antigravity` | 2.34.0 | [antigravity.google](https://antigravity.google/download) | `Antigravity.tar.gz`（`linux-{x64,arm}`） | `x86_64-linux`, `aarch64-linux` |
-| `pi` | 1.6.0 | [earendil-works/pi](https://github.com/earendil-works/pi) | `pi-linux-{arm64,x64}.tar.gz` + FHS | `x86_64-linux`, `aarch64-linux` |
+| `antigravity` | 2.35.2 | [antigravity.google](https://antigravity.google/download) | `Antigravity.tar.gz`（`linux-{x64,arm}`） | `x86_64-linux`, `aarch64-linux` |
+| `pi` | 1.6.1 | [earendil-works/pi](https://github.com/earendil-works/pi) | `pi-linux-{arm64,x64}.tar.gz` + FHS | `x86_64-linux`, `aarch64-linux` |
 
 `omp` 说明：上游的 `omp-linux-musl-*` 并非静态二进制，而是动态链接 musl 版 `libstdc++`/`libgcc`。在 NixOS（glibc 环境）上给进程注入 musl `libstdc++` 会破坏 omp 派生的 glibc 子进程，因此本仓库使用同一版本的 `omp-linux-*` glibc 资产。omp 首次使用时会把本地嵌入运行时（`fastembed` + 预编译 `onnxruntime-node`）安装到 `~/.omp/cache`，这些库由 `dlopen` 加载并需要 glibc 版 `libstdc++.so.6`；构建期无从修补，所以 launch wrapper 通过 `OMP_NATIVE_LIBRARY_PATH` 声明 `stdenv.cc.cc.lib`/`libgcc` 路径（omp 只把它注入推理 worker 子进程的 `LD_LIBRARY_PATH`），避免 `bge-base-en-v1.5 failed: libstdc++.so.6` 启动错误。
 
