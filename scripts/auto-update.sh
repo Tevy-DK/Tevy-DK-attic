@@ -433,8 +433,8 @@ for pkg in "${!to_build[@]}"; do
 done
 
 if $commit; then
-  git config user.name "github-actions[bot]"
-  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+  git config user.name "auto-update"
+  git config user.email "auto-update@codeberg.org"
   git add -- "${changed_files[@]}"
   if git diff --cached --quiet; then
     echo "No staged changes; nothing to commit."

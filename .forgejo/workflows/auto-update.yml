@@ -1,0 +1,46 @@
+name: Auto update binaries
+
+on:
+  schedule:
+    # Twice a day: 00:00 and 12:00 UTC.
+    - cron: "0 0,12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Never let two updaters race on main.
+concurrency:
+  group: auto-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    # The commit step pushes to main; never run it from another ref.
+    if: github.ref == 'refs/heads/main'
+    # Codeberg's hosted runners cap a job at 10 minutes and 8 GiB of RAM
+    # counted together with filesystem writes; the chatgpt Electron build and
+    # the AppImage smoke tests do not fit.  This job therefore runs on a
+    # runner registered with the `self-hosted` label, on a host where
+    # `nix develop` works and unprivileged user namespaces are allowed.
+    runs-on: self-hosted
+    timeout-minutes: 90
+    steps:
+      - name: Check out repository
+        # Resolved through DEFAULT_ACTIONS_URL (data.forgejo.org on Codeberg).
+        uses: actions/checkout@v7
+        with:
+          # The updater pushes its commit through origin.
+          persist-credentials: true
+
+      - name: Check Nix is available
+        # The runner executes steps directly on its host, so Nix has to be
+        # installed there; nixpkgs comes from flake.lock, not from the host.
+        run: nix --version
+
+      - name: Update packages, verify builds, commit and push
+        env:
+          # Optional.  Without a token the release lookup uses the
+          # unauthenticated GitHub API, which allows 60 requests per hour.
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+        run: nix develop --command bash scripts/auto-update.sh --commit
