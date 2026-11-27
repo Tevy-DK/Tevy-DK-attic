@@ -7,7 +7,6 @@
 | 属性 | 版本 | 上游 | 产物 | 平台 |
 | --- | --- | --- | --- | --- |
 | `omp` | 19.2.1 | [can1357/oh-my-pi](https://github.com/can1357/oh-my-pi) | `omp-linux-{x64,arm64}` | `x86_64-linux`, `aarch64-linux` |
-| `chatgpt` | 26.1120.50957 | [OpenAI APT 仓库](https://persistent.oaistatic.com/codex-app-prod/linux/deb) | `chatgpt_26.1120.50957_{amd64,arm64}.deb` | `x86_64-linux`, `aarch64-linux` |
 | `sjmcl` | 1.4.1 | [UNIkeEN/SJMCL](https://github.com/UNIkeEN/SJMCL) | `SJMCL_1.4.1_linux_{x86_64,aarch64}_portable` | `x86_64-linux`, `aarch64-linux` |
 | `motrix` | 2.4.7 | [agalwood/Motrix](https://github.com/agalwood/Motrix) | `Motrix-2.4.7-{x86_64,arm64}.AppImage` | `x86_64-linux`, `aarch64-linux` |
 | `etcher` | 2.1.9 | [balena-io/etcher](https://github.com/balena-io/etcher) | `balena-etcher_2.1.9_amd64.deb` | `x86_64-linux` |
@@ -16,9 +15,7 @@
 
 `omp` 说明：上游的 `omp-linux-musl-*` 并非静态二进制，而是动态链接 musl 版 `libstdc++`/`libgcc`。在 NixOS（glibc 环境）上给进程注入 musl `libstdc++` 会破坏 omp 派生的 glibc 子进程，因此本仓库使用同一版本的 `omp-linux-*` glibc 资产。omp 首次使用时会把本地嵌入运行时（`fastembed` + 预编译 `onnxruntime-node`）安装到 `~/.omp/cache`，这些库由 `dlopen` 加载并需要 glibc 版 `libstdc++.so.6`；构建期无从修补，所以 launch wrapper 通过 `OMP_NATIVE_LIBRARY_PATH` 声明 `stdenv.cc.cc.lib`/`libgcc` 路径（omp 只把它注入推理 worker 子进程的 `LD_LIBRARY_PATH`），避免 `bge-base-en-v1.5 failed: libstdc++.so.6` 启动错误。
 
-`chatgpt` 是 OpenAI 官方的 ChatGPT 桌面版（Electron），直接打包其签名 APT 仓库里的 Debian 包；上游没有 GitHub Release，因此版本号取自 `dists/stable` 索引。NixOS 上的修补参考 nixpkgs 的表达式和 [ilysenko/codex-desktop-linux](https://github.com/ilysenko/codex-desktop-linux) 的 Nix 说明：`autoPatchelfHook` 会让 `detect-libc` 读不到 `PT_INTERP`，所以把 `app.asar` 里的判断固定为 glibc 后重新打包；只保留本机构架的 `prebuilds`；Electron 运行时会改写自带的插件清单，launcher 把 `resources/plugins` 复制到 `~/.cache` 再通过 `CODEX_ELECTRON_BUNDLED_PLUGINS_RESOURCES_PATH` 指过去。该包是专有软件（`lib.licenses.unfree`），overlay 使用者需要自行开启 `allowUnfree`。
-
-`antigravity` 是 Google 的 agent 桌面应用，直接打包官方 `Antigravity.tar.gz`。上游没有 GitHub Release，版本与构建号取自其自动更新 manifest；tarball 不带 desktop 文件与图标，包内从 `app.asar` 提取图标并生成 desktop entry。tarball 中的 `chrome-sandbox` 在 Debian 包里是 setuid helper，Nix store 无法保留该权限，因此安装时删除，让 Electron 使用非特权 user namespace 沙箱；应用自带的 updater 在非 AppImage 安装下会记录 `APPIMAGE env is not defined`，不会自行替换安装目录；升级由本仓库负责。
+`antigravity` 是 Google 的 agent 桌面应用，直接打包官方 `Antigravity.tar.gz`。上游没有 GitHub Release，版本与构建号取自其自动更新 manifest；tarball 不带 desktop 文件与图标，包内从 `app.asar` 提取图标并生成 desktop entry。tarball 中的 `chrome-sandbox` 在 Debian 包里是 setuid helper，Nix store 无法保留该权限，因此安装时删除，让 Electron 使用非特权 user namespace 沙箱；应用自带的 updater 在非 AppImage 安装下会记录 `APPIMAGE env is not defined`，不会自行替换安装目录；升级由本仓库负责。该包是专有软件（`lib.licenses.unfree`），overlay 使用者需要自行开启 `allowUnfree`。
 
 `sjmcl` 打包上游自包含的 portable 构建。该文件是「ELF + 追加 ZIP + 12 字节 `PORT` trailer」，安装时按 trailer 拆出资源解压到 `$out/lib/SJMCL`，只保留去掉 trailer 的 ELF 并用 `patchelf` 设置 interpreter 和 RPATH，从而关闭 portable 模式（Nix store 只读，portable 模式会尝试把配置写到可执行文件旁边）。launcher 使用 Tauri/GTK/WebKit 依赖，游戏 JVM 则通过 wrapper 的 `PATH`（JDK 17/21/25）和 `LD_LIBRARY_PATH`（OpenGL/Vulkan/SDL/音频）获得运行库。
 
@@ -32,7 +29,6 @@
 
 ```sh
 nix build git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#omp
-nix build git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#chatgpt
 nix build git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#sjmcl
 nix build git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#motrix
 nix build git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#etcher
@@ -40,7 +36,6 @@ nix build git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#antigravity
 nix build git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#pi
 
 nix shell git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#omp -c omp --version
-nix shell git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#chatgpt -c chatgpt
 nix shell git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#sjmcl -c SJMCL
 nix shell git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#motrix -c motrix
 nix shell git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#etcher -c balena-etcher
@@ -52,13 +47,14 @@ nix shell git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#pi -c pi --version
 
 ```sh
 nix build .#omp --out-link result-omp
-nix build .#chatgpt --out-link result-chatgpt
 nix build .#sjmcl --out-link result-sjmcl
 nix build .#motrix --out-link result-motrix
 nix build .#etcher --out-link result-etcher
 nix build .#antigravity --out-link result-antigravity
 nix build .#pi --out-link result-pi
 ```
+
+`result-*` 是 `nix build` 生成的 store 软链，已在 `.gitignore` 里；不需要时直接删除，重新构建会再生成。
 
 ### Flake + overlay
 
@@ -76,7 +72,7 @@ nix build .#pi --out-link result-pi
       modules = [
         ({ pkgs, ... }: {
           nixpkgs.overlays = [ attic.overlays.default ];
-          environment.systemPackages = with pkgs; [ omp pi chatgpt sjmcl motrix etcher antigravity ];
+          environment.systemPackages = with pkgs; [ omp pi sjmcl motrix etcher antigravity ];
         })
       ];
     };
@@ -90,7 +86,6 @@ nix build .#pi --out-link result-pi
 environment.systemPackages = [
   attic.packages.x86_64-linux.omp
   attic.packages.x86_64-linux.pi
-  attic.packages.x86_64-linux.chatgpt
   attic.packages.x86_64-linux.sjmcl
   attic.packages.x86_64-linux.motrix
   attic.packages.x86_64-linux.etcher
@@ -127,7 +122,6 @@ nix-shell
     │   ├── omp/default.nix
     │   └── sjmcl/default.nix
     ├── deb/
-    │   ├── chatgpt/default.nix
     │   └── etcher/default.nix
     └── fhs/
         └── pi/default.nix
@@ -137,11 +131,11 @@ nix-shell
 
 ## 维护
 
-只跟随上游最新 Release Tag（`chatgpt` 例外：版本来自 OpenAI 的稳定 APT 索引；`antigravity` 例外：版本与构建号来自其 updater manifest），不跟随 `main`。版本与哈希必须来自真实产物，更新后跑 `nix build` 验证。完整流程、Deb/AppImage 处理规则和验证命令写在 [AGENTS.md](./AGENTS.md)。
+只跟随上游最新 Release Tag（`antigravity` 例外：版本与构建号来自其 updater manifest），不跟随 `main`。版本与哈希必须来自真实产物，更新后跑 `nix build` 验证。完整流程、Deb/AppImage 处理规则和验证命令写在 [AGENTS.md](./AGENTS.md)。
 
-`.forgejo/workflows/auto-update.yml` 每天在 UTC 00:00 和 12:00 各运行一次自动更新：获取 `omp`、`pi`、`chatgpt`、`sjmcl`、`motrix`、`etcher`、`antigravity` 的最新版本，实测可用平台的哈希并改写版本号（`etcher` 只有 amd64 资产，脚本按单哈希处理；`chatgpt` 读取 APT 索引并实测两个 deb 的哈希；`antigravity` 读取其 updater manifest 并实测两个 Linux tarball 的哈希；`pi` 的 Linux 资产名只含架构）。构建验证通过后以 `chore: auto update binaries [skip ci]` 提交并推送到 `main`；任意一步失败则工作流终止，不提交任何内容。
+`.forgejo/workflows/auto-update.yml` 每天在 UTC 00:00 和 12:00 各运行一次自动更新：获取 `omp`、`pi`、`sjmcl`、`motrix`、`etcher` 的最新版本，实测可用平台的哈希并改写版本号（`etcher` 只有 amd64 资产，脚本按单哈希处理；`antigravity` 读取其 updater manifest 并实测两个 Linux tarball 的哈希；`pi` 的 Linux 资产名只含架构）。构建验证通过后以 `chore: auto update binaries [skip ci]` 提交并推送到 `main`；任意一步失败则工作流终止，不提交任何内容。
 
-该工作流 `runs-on: self-hosted`，需要在本机注册一个 Forgejo Actions runner：Codeberg 托管 runner 的单任务上限是 10 分钟、8 GiB（内存与写入合并计算），放不下 `chatgpt` 的 Electron 构建和 AppImage 冒烟测试。在仓库 Settings → Actions → Runners 新建 runner 后，把它给的 uuid/token 写进 runner 配置，并声明主机模式的标签：
+该工作流 `runs-on: self-hosted`，需要在本机注册一个 Forgejo Actions runner：Codeberg 托管 runner 的单任务上限是 10 分钟、8 GiB（内存与写入合并计算），放不下整套包构建和 AppImage 冒烟测试。在仓库 Settings → Actions → Runners 新建 runner 后，把它给的 uuid/token 写进 runner 配置，并声明主机模式的标签：
 
 ```yaml
 server:
