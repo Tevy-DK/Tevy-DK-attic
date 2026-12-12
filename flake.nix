@@ -24,6 +24,7 @@
       packages = forAllSystems (system: {
         omp = (pkgsFor system).callPackage ./pkgs/binaries/omp { };
         pi = (pkgsFor system).callPackage ./pkgs/fhs/pi { };
+        bennu = (pkgsFor system).callPackage ./pkgs/binaries/bennu { };
         sjmcl = (pkgsFor system).callPackage ./pkgs/binaries/sjmcl { };
         motrix = (pkgsFor system).callPackage ./pkgs/appimages/motrix { };
         etcher = (pkgsFor system).callPackage ./pkgs/deb/etcher { };
@@ -35,6 +36,7 @@
         prev.lib.optionalAttrs prev.stdenv.hostPlatform.isLinux {
           omp = final.callPackage ./pkgs/binaries/omp { };
           pi = final.callPackage ./pkgs/fhs/pi { };
+          bennu = final.callPackage ./pkgs/binaries/bennu { };
           sjmcl = final.callPackage ./pkgs/binaries/sjmcl { };
           motrix = final.callPackage ./pkgs/appimages/motrix { };
           etcher = final.callPackage ./pkgs/deb/etcher { };
