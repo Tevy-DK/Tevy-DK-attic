@@ -189,17 +189,21 @@ build_package() {
   # what the smoke tests below execute.
   out=$(nix build ".#$pkg" --no-link --print-build-logs --print-out-paths)
   # The aarch64 branch is not buildable on an x86_64 runner, but it must at
-  # least evaluate after the hash rewrite.  etcher and bennu have no arm64
-  # Linux release, so their expressions are x86_64-only.
-  if [[ $pkg != etcher && $pkg != bennu ]]; then
+  # least evaluate after the hash rewrite.  etcher has no arm64 Linux release,
+  # so its expression is x86_64-only.
+  if [[ $pkg != etcher ]]; then
     nix eval --raw ".#packages.aarch64-linux.$pkg.drvPath" >/dev/null
+  fi
+
+  # The flasher sidecar is a pkg-packed Node binary whose payload offsets are
+  # repaired during the build; ELF patching mistakes only show up at runtime.
+  if [[ $pkg == etcher ]]; then
+    timeout 30 "$out/lib/balena-etcher/resources/etcher-util" --version >/dev/null
   fi
 
   case "$pkg" in
     omp) "$out/bin/omp" --version ;;
     pi) "$out/bin/pi" --version ;;
-    # Bennu handles --version without opening a window.
-    bennu) "$out/bin/bennu" --version ;;
     sjmcl | motrix | etcher | antigravity)
       # These GUI applications ignore --version as a dry-run and start the
       # window instead, so a timeout after a successful launch is expected.
@@ -319,11 +323,6 @@ update_package \
 update_package \
   omp can1357/oh-my-pi pkgs/binaries/omp/default.nix v \
   omp-linux-arm64 omp-linux-x64
-# Bennu publishes only an x86_64 Linux tarball; "-" selects its single hash
-# line and skips the aarch64 evaluation.
-update_package \
-  bennu nsjsv/Bennu pkgs/binaries/bennu/default.nix v \
-  - 'bennu-%VERSION%-x86_64.tar.xz'
 update_package \
   sjmcl UNIkeEN/SJMCL pkgs/binaries/sjmcl/default.nix v \
   'SJMCL_%VERSION%_linux_aarch64_portable' 'SJMCL_%VERSION%_linux_x86_64_portable'

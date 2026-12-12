@@ -26,7 +26,6 @@
 - 版本更新必须同时更新 `version`、资产 URL 模式、每个平台的哈希。
 - 上游只发布 x86_64 资产时（如 `etcher`），表达式只保留一个 `hash = "sha256-...";` 行，并用 `meta.platforms` 限制平台；自动更新脚本用 `-` 占位表示缺失的 arm64 资产。
 - `pi` 的 Release 资产是 `pi-linux-{arm64,x64}.tar.gz`，里面是 Bun 单文件可执行程序加同级资源目录；表达式用双架构哈希块，自动更新脚本按架构名取资产。
-- `bennu` 的 Release 资产是 `bennu-<version>-x86_64.tar.xz`，内容与 deb/rpm 相同，是 `/usr` 前缀的二进制 payload（主程序、portal、searchd、decoder、confine）。上游只有 x86_64 Linux 产物；表达式用单个 `hash` 行并限制平台，自动更新脚本用 `-` 占位 arm64 资产。
 - `antigravity` 没有 GitHub Release：版本与构建号取自 `https://antigravity-hub-auto-updater-974169037036.us-central1.run.app/manifest/latest-x64-linux.yml`，产物 URL 为 `https://storage.googleapis.com/antigravity-public/antigravity-hub/<version>-<build>/linux-{x64,arm}/Antigravity.tar.gz`，两个架构共享同一个 release id。
 - `flake.lock` 只固定 nixpkgs；升级 nixpkgs 后重新构建全部包。
 
@@ -126,10 +125,8 @@ out=$(nix build --no-link --print-out-paths .#motrix)
 xvfb-run -a timeout 20 "$out/bin/motrix" --version
 
 out=$(nix build --no-link --print-out-paths .#etcher)
+"$out/lib/balena-etcher/resources/etcher-util" --version >/dev/null
 xvfb-run -a timeout 20 "$out/bin/balena-etcher" --version
-
-out=$(nix build --no-link --print-out-paths .#bennu)
-"$out/bin/bennu" --version
 
 out=$(nix build --no-link --print-out-paths .#antigravity)
 xvfb-run -a timeout 20 "$out/bin/antigravity" --version
@@ -147,7 +144,7 @@ nix eval .#packages.aarch64-linux.antigravity.drvPath
 nix eval .#packages.aarch64-linux.pi.drvPath
 ```
 
-`etcher` 与 `bennu` 没有 aarch64 Linux 产物，不参与 aarch64 求值；确认两者的 `meta.platforms` 仍为 `[ "x86_64-linux" ]`。
+`etcher` 没有 aarch64 Linux 产物，不参与 aarch64 求值；确认其 `meta.platforms` 仍为 `[ "x86_64-linux" ]`。
 
 `nix flake check` 可选；它不会替代实际构建和冒烟测试。
 
@@ -155,9 +152,9 @@ nix eval .#packages.aarch64-linux.pi.drvPath
 
 `.forgejo/workflows/auto-update.yml`（Codeberg 上的 Forgejo Actions）每天在 UTC 00:00 和 12:00 各执行一次 `scripts/auto-update.sh`，运行环境为 `nix develop`：
 
-- 通过 GitHub Releases API 获取 `omp`、`pi`、`bennu`、`sjmcl`、`motrix`、`etcher` 的最新 Tag 和资产 URL，`antigravity` 读取其 updater manifest；
+- 通过 GitHub Releases API 获取 `omp`、`pi`、`sjmcl`、`motrix`、`etcher` 的最新 Tag 和资产 URL，`antigravity` 读取其 updater manifest；
 - 双平台包（`omp`、`pi`、`sjmcl`、`motrix`、`antigravity`）实测两个平台的 SRI 哈希，改写 `default.nix` 中的 `version` 与 `if isAarch64 then ... else ...` 双哈希块；
-- `etcher` 只有 amd64 Deb、`bennu` 只有 x86_64 tarball，`update_package` 的 arm64 资产参数传 `-`，脚本改写单个 `hash = "sha256-...";` 行并跳过 aarch64 求值；
+- `etcher` 只有 amd64 Deb，`update_package` 的 arm64 资产参数传 `-`，脚本改写单个 `hash = "sha256-...";` 行并跳过 aarch64 求值；
 - `antigravity` 由 `update_antigravity_package` 处理：从 manifest 的 `version` 与产物 URL 里的 release id（`<version>-<build>`）得到版本与构建号，实测 `linux-x64`/`linux-arm` 两个 tarball 的 SRI 哈希后改写 `version`、`build` 行和双哈希块；
 - 更新后始终构建 `omp`，并构建任何其他发生变更的包（包括 `antigravity`、`pi`）；任一构建或冒烟测试失败则工作流终止，不提交；
 - 全部通过后提交 `chore: auto update binaries [skip ci]` 并推送到 `main`。
@@ -167,15 +164,6 @@ nix eval .#packages.aarch64-linux.pi.drvPath
 工作流 `runs-on: self-hosted`：Codeberg 托管 runner 单任务上限 10 分钟、8 GiB（内存与写入合并计算），整套包构建和 AppImage 冒烟测试都放不下，所以 job 跑在宿主机上以 `self-hosted:host` 标签注册的 Forgejo runner 上。runner 只注册到本仓库，不要放到账号或组织级别：`host` 模式没有隔离，job 直接以 runner 用户身份执行。工作流只由 `schedule` 和手动 `workflow_dispatch` 触发，不响应 `pull_request`。
 
 ## 已知包的约束
-
-### bennu
-
-- 上游只发布 x86_64 Linux 产物（tarball、deb、rpm），`meta.platforms` 只保留 `x86_64-linux`，表达式只有单个哈希行。
-- tarball 是 `/usr` 前缀的 FHS payload：`usr/bin/{bennu,bennu-portal}`，`usr/lib/bennu/{bennu-confine,bennu-decoder,bennu-searchd}`，外加 desktop 文件、图标、D-Bus service 与 systemd user 单元。安装时整树复制到 `$out`。
-- D-Bus service 与 systemd user 单元里的 `/usr/bin`、`/usr/lib/bennu` 路径在 `installPhase` 改写成 `$out` 路径，并断言这些目录里不再有 `/usr/` 引用。
-- 主程序与 portal 直接链接 `acl`、`alsa-lib`、`dav1d`、`glib`、`libjpeg_turbo`，由 `autoPatchelfHook` 修补。wgpu 和文件选择器 `dlopen` 的图形库（`libGL`、X11/XCB、`wayland`、`libxkbcommon`、`vulkan-loader`）写进 RPATH；不要改成全局 `LD_LIBRARY_PATH`，它会传给终端面板里的 shell 和打开的应用程序。
-- wrapper 只给 `bennu` 与 `bennu-portal` 的 `PATH` 追加运行时命令：`fontconfig`、`glib`、`libnotify`、`libsecret`、`wl-clipboard`、`xdg-utils`。7z、ffmpeg、poppler、LibreOffice、git 是可选依赖，由用户自装。
-- 搜索索引依赖用户启用 `bennu-search.service`；本包不提供 NixOS module，也不自动启用用户服务。
 
 ### pi
 
@@ -228,11 +216,13 @@ nix eval .#packages.aarch64-linux.pi.drvPath
 ### etcher
 
 - 上游只有 `balena-etcher_<version>_amd64.deb`，没有 arm64 Linux 资产；`meta.platforms` 必须限制为 `x86_64-linux`。
+- 2.1.12 起 Deb 把可执行文件从 `usr/lib/balena-etcher/balena-etcher` 改名为 `usr/lib/balena-etcher/etcher`，并留下 `balena-etcher`/`balenaEtcher` 两个指向 electron-builder 构建目录的绝对符号链接。安装时删除这两个链接，wrapper 仍以 `bin/balena-etcher` 提供命令。
 - Deb 的 `chrome-sandbox` 是 setuid root helper。Nix store 不能保留 setuid，而保留一个不可用的 helper 会让 Chromium 直接退出，所以安装时删除该文件，让 Electron 使用非特权 user namespace 沙箱；不要加 `--no-sandbox`。
 - `dpkg-deb --extract` 会尝试恢复 `chrome-sandbox` 的 setuid 位并在沙箱中失败；解包用 `dpkg-deb --fsys-tarfile "$src" | tar -x --no-same-owner --no-same-permissions`。
 - Electron 通过 `dlopen` 加载 `libEGL.so.1`，不会走可执行文件的 RUNPATH；wrapper 必须把 `libglvnd` 和 `${addDriverRunpath.driverLink}/lib` 加进 `LD_LIBRARY_PATH`，否则 GPU 进程报 `Could not dlopen native EGL`。
-- `resources/etcher-util` 是 `pkg` 打包的 Node 程序，payload 追加在 ELF 末尾并记录绝对偏移。Nix 的 strip 会重写 ELF、丢掉 payload，导致 sidecar 以 `Pkg: Error reading from file.` 启动失败（GUI 报 `Failed to start the flasher sidecar process`）。必须 `stripExclude = [ "etcher-util" ];`。
-- sidecar 从 payload 里 `dlopen` 原生模块（`lzma-native`、`libext2fs`、`drivelist`），依赖对 `autoPatchelfHook` 不可见。设 `dontAutoPatchelf = true;`，在 `postFixup` 手动调用 `autoPatchelf "$out"`，再用 `patchelf --force-rpath --set-rpath` 给 `etcher-util` 加上 glibc/libstdc++/libgcc/udev；必须用 `DT_RPATH`（`--force-rpath`），因为 `dlopen` 不查 `DT_RUNPATH`。
+- `resources/etcher-util` 是 `pkg` 打包的 Node 程序，payload 追加在 ELF 末尾，payload/prelude 的绝对偏移以十进制字面量编进二进制。Nix 的 strip 会重写 ELF、丢掉 payload；`patchelf` 也会把文件撑大 4096 字节并让偏移全部失效，症状分别是 `Pkg: Error reading from file.`、`SyntaxError` 或 SIGSEGV。必须 `stripExclude = [ "etcher-util" ];`。
+- sidecar 从 payload 里 `dlopen` 原生模块（`lzma-native`、`libext2fs`、`drivelist`），依赖对 `autoPatchelfHook` 不可见。设 `dontAutoPatchelf = true;`，在 `postFixup` 手动调用 `autoPatchelf "$out"`；把 `etcher-util` 移出 autoPatchelf 的扫描树，再分两次 `patchelf`：先 `--force-rpath --set-rpath` 写 glibc/libstdc++/libgcc/udev（`dlopen` 不查 `DT_RUNPATH`），后 `--set-interpreter`。每次调用后用 python3 按“偏移之和等于文件长度”的不变量找出编进二进制的 `PAYLOAD_POSITION`/`PRELUDE_POSITION` 并加上同样的增量；两处必须同宽度补零，不能重排布局。一次调用同时改 interpreter 和 RPATH、或先 interpreter 后 RPATH，都会破坏布局（后者直接 SIGSEGV）。
+- 修改 sidecar 处理后必须实际运行 `"$out/lib/balena-etcher/resources/etcher-util" --version`（应打印 `Etcher child process started` 并等待 10 秒后以 0 退出），不能只看构建成功。
 - 渲染层 bundle 硬编码 `/usr/bin/pkexec` 和 `/bin/bash`，NixOS 上都不存在。安装时用 `asar` 解包、替换为 `/run/wrappers/bin/pkexec`（setuid 的 NixOS wrapper）和 `${bash}/bin/bash`，再重新打包；不要依赖 PATH 里的 `pkexec`（polkit 包里的 `pkexec` 不是 setuid）。
 
 ## 提交前检查清单

@@ -6,13 +6,12 @@
 
 | 属性 | 版本 | 上游 | 产物 | 平台 |
 | --- | --- | --- | --- | --- |
-| `omp` | 19.2.1 | [can1357/oh-my-pi](https://github.com/can1357/oh-my-pi) | `omp-linux-{x64,arm64}` | `x86_64-linux`, `aarch64-linux` |
-| `sjmcl` | 1.4.1 | [UNIkeEN/SJMCL](https://github.com/UNIkeEN/SJMCL) | `SJMCL_1.4.1_linux_{x86_64,aarch64}_portable` | `x86_64-linux`, `aarch64-linux` |
-| `motrix` | 2.4.7 | [agalwood/Motrix](https://github.com/agalwood/Motrix) | `Motrix-2.4.7-{x86_64,arm64}.AppImage` | `x86_64-linux`, `aarch64-linux` |
-| `etcher` | 2.1.9 | [balena-io/etcher](https://github.com/balena-io/etcher) | `balena-etcher_2.1.9_amd64.deb` | `x86_64-linux` |
-| `bennu` | 0.6.1 | [nsjsv/Bennu](https://github.com/nsjsv/Bennu) | `bennu-0.6.1-x86_64.tar.xz` | `x86_64-linux` |
-| `antigravity` | 2.35.2 | [antigravity.google](https://antigravity.google/download) | `Antigravity.tar.gz`（`linux-{x64,arm}`） | `x86_64-linux`, `aarch64-linux` |
-| `pi` | 1.6.1 | [earendil-works/pi](https://github.com/earendil-works/pi) | `pi-linux-{arm64,x64}.tar.gz` + FHS | `x86_64-linux`, `aarch64-linux` |
+| `omp` | 19.4.8 | [can1357/oh-my-pi](https://github.com/can1357/oh-my-pi) | `omp-linux-{x64,arm64}` | `x86_64-linux`, `aarch64-linux` |
+| `sjmcl` | 1.5.0 | [UNIkeEN/SJMCL](https://github.com/UNIkeEN/SJMCL) | `SJMCL_1.5.0_linux_{x86_64,aarch64}_portable` | `x86_64-linux`, `aarch64-linux` |
+| `motrix` | 2.5.2 | [agalwood/Motrix](https://github.com/agalwood/Motrix) | `Motrix-2.5.2-{x86_64,arm64}.AppImage` | `x86_64-linux`, `aarch64-linux` |
+| `etcher` | 2.1.12 | [balena-io/etcher](https://github.com/balena-io/etcher) | `balena-etcher_2.1.12_amd64.deb` | `x86_64-linux` |
+| `antigravity` | 2.38.0 | [antigravity.google](https://antigravity.google/download) | `Antigravity.tar.gz`（`linux-{x64,arm}`） | `x86_64-linux`, `aarch64-linux` |
+| `pi` | 1.8.0 | [earendil-works/pi](https://github.com/earendil-works/pi) | `pi-linux-{arm64,x64}.tar.gz` + FHS | `x86_64-linux`, `aarch64-linux` |
 
 `omp` 说明：上游的 `omp-linux-musl-*` 并非静态二进制，而是动态链接 musl 版 `libstdc++`/`libgcc`。在 NixOS（glibc 环境）上给进程注入 musl `libstdc++` 会破坏 omp 派生的 glibc 子进程，因此本仓库使用同一版本的 `omp-linux-*` glibc 资产。omp 首次使用时会把本地嵌入运行时（`fastembed` + 预编译 `onnxruntime-node`）安装到 `~/.omp/cache`，这些库由 `dlopen` 加载并需要 glibc 版 `libstdc++.so.6`；构建期无从修补，所以 launch wrapper 通过 `OMP_NATIVE_LIBRARY_PATH` 声明 `stdenv.cc.cc.lib`/`libgcc` 路径（omp 只把它注入推理 worker 子进程的 `LD_LIBRARY_PATH`），避免 `bge-base-en-v1.5 failed: libstdc++.so.6` 启动错误。
 
@@ -21,8 +20,6 @@
 `sjmcl` 打包上游自包含的 portable 构建。该文件是「ELF + 追加 ZIP + 12 字节 `PORT` trailer」，安装时按 trailer 拆出资源解压到 `$out/lib/SJMCL`，只保留去掉 trailer 的 ELF 并用 `patchelf` 设置 interpreter 和 RPATH，从而关闭 portable 模式（Nix store 只读，portable 模式会尝试把配置写到可执行文件旁边）。launcher 使用 Tauri/GTK/WebKit 依赖，游戏 JVM 则通过 wrapper 的 `PATH`（JDK 17/21/25）和 `LD_LIBRARY_PATH`（OpenGL/Vulkan/SDL/音频）获得运行库。
 
 `motrix` 使用上游双平台 AppImage，由 `appimageTools.wrapType2` 提供 FHS 运行时，并安装 AppImage 自带的 desktop 文件与图标。`etcher` 上游只发布 amd64 Debian 包，没有 arm64 Linux 产物，因此 `meta.platforms` 仅保留 `x86_64-linux`。Deb 的 `chrome-sandbox` 需要 setuid，而 Nix store 无法保留该权限：包内删除该 helper，Electron 改用非特权 user namespace 沙箱（不传 `--no-sandbox`）。
-
-`bennu` 同样只有 x86_64 上游产物，直接解包官方 `bennu-<version>-x86_64.tar.xz` 的 `/usr` 树。Rust 二进制由 `autoPatchelfHook` 修补，wgpu 与文件选择器 `dlopen` 的图形库写进 RPATH，避免把 `LD_LIBRARY_PATH` 传给终端面板和打开的应用程序；D-Bus 与 systemd user 单元里的 `/usr` 路径在安装时改写成 `$out` 路径。搜索服务需要用户自行启用 `bennu-search.service`（或把包加入 `systemd.packages`），D-Bus 激活则由安装包里的 service 文件提供。
 
 `pi` 直接打包上游 Release 的 `pi-linux-{arm64,x64}.tar.gz`，外面套 `buildFHSEnv`，因此启动命令仍是 `pi`。tarball 里的 Bun 单文件可执行程序把资源放在同级目录，launcher 通过 `PI_PACKAGE_DIR` 固定这个目录。pi 的插件常把 `/bin/bash`、`/usr/bin/python3`、`/usr/bin/node` 之类的绝对路径写死；FHS 根目录让这些路径在 NixOS 上存在。`targetPkgs` 额外放了一大批常用运行时和 CLI（Node、Bun、Deno、Python、uv、Go、Rust、git、ripgrep、fd、jq、curl、构建工具链等），作为不受控插件的运行表面。插件由 pi 自己在运行时安装，这里不做声明式插件配置。版本由 `.forgejo/workflows/auto-update.yml` 跟随上游 Release 自动更新。
 
@@ -35,7 +32,6 @@ nix build git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#omp
 nix build git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#sjmcl
 nix build git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#motrix
 nix build git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#etcher
-nix build git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#bennu
 nix build git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#antigravity
 nix build git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#pi
 
@@ -43,7 +39,6 @@ nix shell git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#omp -c omp --version
 nix shell git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#sjmcl -c SJMCL
 nix shell git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#motrix -c motrix
 nix shell git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#etcher -c balena-etcher
-nix shell git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#bennu -c bennu
 nix shell git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#antigravity -c antigravity
 nix shell git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#pi -c pi --version
 ```
@@ -55,7 +50,6 @@ nix build --no-link .#omp
 nix build --no-link .#sjmcl
 nix build --no-link .#motrix
 nix build --no-link .#etcher
-nix build --no-link .#bennu
 nix build --no-link .#antigravity
 nix build --no-link .#pi
 ```
@@ -78,7 +72,7 @@ nix build --no-link .#pi
       modules = [
         ({ pkgs, ... }: {
           nixpkgs.overlays = [ attic.overlays.default ];
-          environment.systemPackages = with pkgs; [ omp pi bennu sjmcl motrix etcher antigravity ];
+          environment.systemPackages = with pkgs; [ omp pi sjmcl motrix etcher antigravity ];
         })
       ];
     };
@@ -95,7 +89,6 @@ environment.systemPackages = [
   attic.packages.x86_64-linux.sjmcl
   attic.packages.x86_64-linux.motrix
   attic.packages.x86_64-linux.etcher
-  attic.packages.x86_64-linux.bennu
   attic.packages.x86_64-linux.antigravity
 ];
 ```
@@ -126,7 +119,6 @@ nix-shell
     │   └── motrix/default.nix
     ├── binaries/
     │   ├── antigravity/default.nix
-    │   ├── bennu/default.nix
     │   ├── omp/default.nix
     │   └── sjmcl/default.nix
     ├── deb/
@@ -141,7 +133,7 @@ nix-shell
 
 只跟随上游最新 Release Tag（`antigravity` 例外：版本与构建号来自其 updater manifest），不跟随 `main`。版本与哈希必须来自真实产物，更新后跑 `nix build` 验证。完整流程、Deb/AppImage 处理规则和验证命令写在 [AGENTS.md](./AGENTS.md)。
 
-`.forgejo/workflows/auto-update.yml` 每天在 UTC 00:00 和 12:00 各运行一次自动更新：获取 `omp`、`pi`、`bennu`、`sjmcl`、`motrix`、`etcher` 的最新版本，实测可用平台的哈希并改写版本号（`etcher` 与 `bennu` 只有 amd64 资产，脚本按单哈希处理；`antigravity` 读取其 updater manifest 并实测两个 Linux tarball 的哈希；`pi` 的 Linux 资产名只含架构）。构建验证通过后以 `chore: auto update binaries [skip ci]` 提交并推送到 `main`；任意一步失败则工作流终止，不提交任何内容。
+`.forgejo/workflows/auto-update.yml` 每天在 UTC 00:00 和 12:00 各运行一次自动更新：获取 `omp`、`pi`、`sjmcl`、`motrix`、`etcher` 的最新版本，实测可用平台的哈希并改写版本号（`etcher` 只有 amd64 资产，脚本按单哈希处理；`antigravity` 读取其 updater manifest 并实测两个 Linux tarball 的哈希；`pi` 的 Linux 资产名只含架构）。构建验证通过后以 `chore: auto update binaries [skip ci]` 提交并推送到 `main`；任意一步失败则工作流终止，不提交任何内容。
 
 该工作流 `runs-on: self-hosted`，需要在本机注册一个 Forgejo Actions runner：Codeberg 托管 runner 的单任务上限是 10 分钟、8 GiB（内存与写入合并计算），放不下整套包构建和 AppImage 冒烟测试。在仓库 Settings → Actions → Runners 新建 runner 后，把它给的 uuid/token 写进 runner 配置，并声明主机模式的标签：
 
