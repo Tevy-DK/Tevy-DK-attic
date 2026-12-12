@@ -14,14 +14,14 @@
 # dependency list derived from pi itself.  Plugins are installed by pi at
 # runtime; nothing here configures or declares them.
 let
-  version = "1.8.0";
+  version = "1.10.0";
   isAarch64 = stdenv.hostPlatform.isAarch64;
   assetSuffix = if isAarch64 then "arm64" else "x64";
   hash =
     if isAarch64 then
-      "sha256-Ao8mzC0CUJG5lBk2YNXcCK1QpxtOwUkoZhrjyatuL54="
+      "sha256-ikgbOhZ/hEKBPiJjsfYCWplICsObHQL4QbRieosqqro="
     else
-      "sha256-rLlD4z5x/m9Nt4b4aXJNP0P6INzKxda2t+DXRhgxovA=";
+      "sha256-nTq2PIj5l0t0UmsgZZL1Cy725YWKUBbRdKAjSyimvYI=";
 
   pi-unwrapped = stdenv.mkDerivation {
     pname = "pi-unwrapped";
