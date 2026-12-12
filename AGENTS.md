@@ -150,7 +150,7 @@ nix eval .#packages.aarch64-linux.pi.drvPath
 
 ### 8. 自动更新
 
-`.forgejo/workflows/auto-update.yml`（Codeberg 上的 Forgejo Actions）每天在 UTC 00:00 和 12:00 各执行一次 `scripts/auto-update.sh`，运行环境为 `nix develop`：
+`.github/workflows/auto-update.yml`（GitHub Actions）每天在 UTC 00:00 和 12:00 各执行一次 `scripts/auto-update.sh`，运行环境为 `nix develop`：
 
 - 通过 GitHub Releases API 获取 `omp`、`pi`、`sjmcl`、`motrix`、`etcher` 的最新 Tag 和资产 URL，`antigravity` 读取其 updater manifest；
 - 双平台包（`omp`、`pi`、`sjmcl`、`motrix`、`antigravity`）实测两个平台的 SRI 哈希，改写 `default.nix` 中的 `version` 与 `if isAarch64 then ... else ...` 双哈希块；
@@ -161,7 +161,7 @@ nix eval .#packages.aarch64-linux.pi.drvPath
 
 脚本依赖 devShell 提供的 `gh`、`curl`、`jq`、`python3`、`git` 和 `nix`，workflow 不额外安装这些工具。表达式的 `version` 行和双哈希块布局是脚本的解析约定；修改布局时必须同步更新脚本。
 
-工作流 `runs-on: self-hosted`：Codeberg 托管 runner 单任务上限 10 分钟、8 GiB（内存与写入合并计算），整套包构建和 AppImage 冒烟测试都放不下，所以 job 跑在宿主机上以 `self-hosted:host` 标签注册的 Forgejo runner 上。runner 只注册到本仓库，不要放到账号或组织级别：`host` 模式没有隔离，job 直接以 runner 用户身份执行。工作流只由 `schedule` 和手动 `workflow_dispatch` 触发，不响应 `pull_request`。
+工作流 `runs-on: ubuntu-latest`，用 `cachix/install-nix-action` 安装 Nix，并在构建前把 `kernel.apparmor_restrict_unprivileged_userns` 置 0：Ubuntu 24.04+ 默认用 AppArmor 限制非特权 user namespace，`appimageTools` 的 bubblewrap 冒烟测试会直接失败。`GH_TOKEN` 用内置的 `${{ github.token }}`，不依赖额外 secret；`permissions.contents: write` 让自动更新能把提交推回 `main`。工作流只由 `schedule` 和手动 `workflow_dispatch` 触发，不响应 `pull_request`。
 
 ## 已知包的约束
 
@@ -232,7 +232,7 @@ nix eval .#packages.aarch64-linux.pi.drvPath
 - [ ] `nix build` 通过，并实际运行了包的 `--version`/冒烟命令。
 - [ ] aarch64 表达式求值通过（或已在 aarch64 机器上构建）。
 - [ ] `meta.platforms`、`mainProgram`、`license`、`sourceProvenance` 正确。
-- [ ] Forgejo Actions（Codeberg）仅用于 Release 自动更新/构建验证，不引入源码构建 CI。
+- [ ] GitHub Actions 仅用于 Release 自动更新/构建验证，不引入源码构建 CI。
 - [ ] 没有提交 `result*` 链接、临时下载文件或 `lib.fakeHash`。
 
 ## 风格

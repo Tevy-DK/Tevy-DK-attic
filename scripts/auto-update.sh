@@ -353,7 +353,7 @@ done
 
 if $commit; then
   git config user.name "auto-update"
-  git config user.email "auto-update@codeberg.org"
+  git config user.email "auto-update@users.noreply.github.com"
   git add -- "${changed_files[@]}"
   if git diff --cached --quiet; then
     echo "No staged changes; nothing to commit."

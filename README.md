@@ -21,26 +21,26 @@
 
 `motrix` 使用上游双平台 AppImage，由 `appimageTools.wrapType2` 提供 FHS 运行时，并安装 AppImage 自带的 desktop 文件与图标。`etcher` 上游只发布 amd64 Debian 包，没有 arm64 Linux 产物，因此 `meta.platforms` 仅保留 `x86_64-linux`。Deb 的 `chrome-sandbox` 需要 setuid，而 Nix store 无法保留该权限：包内删除该 helper，Electron 改用非特权 user namespace 沙箱（不传 `--no-sandbox`）。
 
-`pi` 直接打包上游 Release 的 `pi-linux-{arm64,x64}.tar.gz`，外面套 `buildFHSEnv`，因此启动命令仍是 `pi`。tarball 里的 Bun 单文件可执行程序把资源放在同级目录，launcher 通过 `PI_PACKAGE_DIR` 固定这个目录。pi 的插件常把 `/bin/bash`、`/usr/bin/python3`、`/usr/bin/node` 之类的绝对路径写死；FHS 根目录让这些路径在 NixOS 上存在。`targetPkgs` 额外放了一大批常用运行时和 CLI（Node、Bun、Deno、Python、uv、Go、Rust、git、ripgrep、fd、jq、curl、构建工具链等），作为不受控插件的运行表面。插件由 pi 自己在运行时安装，这里不做声明式插件配置。版本由 `.forgejo/workflows/auto-update.yml` 跟随上游 Release 自动更新。
+`pi` 直接打包上游 Release 的 `pi-linux-{arm64,x64}.tar.gz`，外面套 `buildFHSEnv`，因此启动命令仍是 `pi`。tarball 里的 Bun 单文件可执行程序把资源放在同级目录，launcher 通过 `PI_PACKAGE_DIR` 固定这个目录。pi 的插件常把 `/bin/bash`、`/usr/bin/python3`、`/usr/bin/node` 之类的绝对路径写死；FHS 根目录让这些路径在 NixOS 上存在。`targetPkgs` 额外放了一大批常用运行时和 CLI（Node、Bun、Deno、Python、uv、Go、Rust、git、ripgrep、fd、jq、curl、构建工具链等），作为不受控插件的运行表面。插件由 pi 自己在运行时安装，这里不做声明式插件配置。版本由 `.github/workflows/auto-update.yml` 跟随上游 Release 自动更新。
 
 ## 使用
 
 ### 直接构建 / 运行
 
 ```sh
-nix build git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#omp
-nix build git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#sjmcl
-nix build git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#motrix
-nix build git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#etcher
-nix build git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#antigravity
-nix build git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#pi
+nix build git+https://github.com/Tevy-DK/Tevy-DK-attic#omp
+nix build git+https://github.com/Tevy-DK/Tevy-DK-attic#sjmcl
+nix build git+https://github.com/Tevy-DK/Tevy-DK-attic#motrix
+nix build git+https://github.com/Tevy-DK/Tevy-DK-attic#etcher
+nix build git+https://github.com/Tevy-DK/Tevy-DK-attic#antigravity
+nix build git+https://github.com/Tevy-DK/Tevy-DK-attic#pi
 
-nix shell git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#omp -c omp --version
-nix shell git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#sjmcl -c SJMCL
-nix shell git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#motrix -c motrix
-nix shell git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#etcher -c balena-etcher
-nix shell git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#antigravity -c antigravity
-nix shell git+https://codeberg.org/Tevy-DK/Tevy-DK-attic#pi -c pi --version
+nix shell git+https://github.com/Tevy-DK/Tevy-DK-attic#omp -c omp --version
+nix shell git+https://github.com/Tevy-DK/Tevy-DK-attic#sjmcl -c SJMCL
+nix shell git+https://github.com/Tevy-DK/Tevy-DK-attic#motrix -c motrix
+nix shell git+https://github.com/Tevy-DK/Tevy-DK-attic#etcher -c balena-etcher
+nix shell git+https://github.com/Tevy-DK/Tevy-DK-attic#antigravity -c antigravity
+nix shell git+https://github.com/Tevy-DK/Tevy-DK-attic#pi -c pi --version
 ```
 
 本地开发时用短属性（`--no-link` 不在仓库里留下 `result-*` 软链）：
@@ -62,7 +62,7 @@ nix build --no-link .#pi
 {
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    attic.url = "git+https://codeberg.org/Tevy-DK/Tevy-DK-attic";
+    attic.url = "git+https://github.com/Tevy-DK/Tevy-DK-attic";
     attic.inputs.nixpkgs.follows = "nixpkgs";
   };
 
@@ -107,7 +107,7 @@ nix-shell
 
 ```text
 .
-├── .forgejo/workflows/auto-update.yml
+├── .github/workflows/auto-update.yml
 ├── flake.nix
 ├── devshell.nix
 ├── shell.nix
@@ -133,23 +133,9 @@ nix-shell
 
 只跟随上游最新 Release Tag（`antigravity` 例外：版本与构建号来自其 updater manifest），不跟随 `main`。版本与哈希必须来自真实产物，更新后跑 `nix build` 验证。完整流程、Deb/AppImage 处理规则和验证命令写在 [AGENTS.md](./AGENTS.md)。
 
-`.forgejo/workflows/auto-update.yml` 每天在 UTC 00:00 和 12:00 各运行一次自动更新：获取 `omp`、`pi`、`sjmcl`、`motrix`、`etcher` 的最新版本，实测可用平台的哈希并改写版本号（`etcher` 只有 amd64 资产，脚本按单哈希处理；`antigravity` 读取其 updater manifest 并实测两个 Linux tarball 的哈希；`pi` 的 Linux 资产名只含架构）。构建验证通过后以 `chore: auto update binaries [skip ci]` 提交并推送到 `main`；任意一步失败则工作流终止，不提交任何内容。
+`.github/workflows/auto-update.yml` 每天在 UTC 00:00 和 12:00 各运行一次自动更新：获取 `omp`、`pi`、`sjmcl`、`motrix`、`etcher` 的最新版本，实测可用平台的哈希并改写版本号（`etcher` 只有 amd64 资产，脚本按单哈希处理；`antigravity` 读取其 updater manifest 并实测两个 Linux tarball 的哈希；`pi` 的 Linux 资产名只含架构）。构建验证通过后以 `chore: auto update binaries [skip ci]` 提交并推送到 `main`；任意一步失败则工作流终止，不提交任何内容。
 
-该工作流 `runs-on: self-hosted`，需要在本机注册一个 Forgejo Actions runner：Codeberg 托管 runner 的单任务上限是 10 分钟、8 GiB（内存与写入合并计算），放不下整套包构建和 AppImage 冒烟测试。在仓库 Settings → Actions → Runners 新建 runner 后，把它给的 uuid/token 写进 runner 配置，并声明主机模式的标签：
-
-```yaml
-server:
-  connections:
-    codeberg:
-      url: https://codeberg.org/
-      uuid: <runner uuid>
-      token: <runner token>
-runner:
-  labels:
-    - self-hosted:host
-```
-
-`host` 模式没有容器隔离，job 直接以 runner 用户身份在宿主机上执行，因此只在本仓库注册 runner，不要放到账号或组织级别；工作流只由 `schedule` 和手动 `workflow_dispatch` 触发，`pull_request` 不会执行它。
+该工作流 `runs-on: ubuntu-latest`，由 `cachix/install-nix-action` 安装 Nix，并在构建前关掉 Ubuntu 24.04+ 对非特权 user namespace 的 AppArmor 限制（否则基于 AppImage 的冒烟测试会死在 `bwrap: setting up uid map: Permission denied`）。`GH_TOKEN` 用仓库内置的 `${{ github.token }}`，不需要额外 secret；工作流只由 `schedule` 和手动 `workflow_dispatch` 触发，`pull_request` 不会执行它。
 
 本地也可以手动执行：
 
