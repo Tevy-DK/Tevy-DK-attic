@@ -16,13 +16,13 @@ let
   assetSuffix = if isAarch64 then "arm64" else "x64";
   hash =
     if isAarch64 then
-      "sha256-Q8JUBiepYX4B63gCJebP0MU1xQ+XnFSiFXLuGBe5l6k="
+      "sha256-cvsjchoJP+nIDJn3U0j54TYIZvlAvBK4KGpmcd/dFCI="
     else
-      "sha256-gfwv1xF9q1XUw0AxRxq7W7XFMu/JXat6qspa3vNi53c=";
+      "sha256-eF+76UY4MdHlhI3vhMHxTVFwaYNHt/C7aJAMBj/LPBk=";
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "omp";
-  version = "19.8.1";
+  version = "19.8.2";
 
   src = fetchurl {
     url = "https://github.com/can1357/oh-my-pi/releases/download/v${finalAttrs.version}/omp-linux-${assetSuffix}";
