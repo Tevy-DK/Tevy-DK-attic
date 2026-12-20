@@ -208,6 +208,7 @@ nix eval .#packages.aarch64-linux.pi.drvPath
 - Google 不发布 GitHub Release。版本号与构建号来自 `https://antigravity-hub-auto-updater-974169037036.us-central1.run.app/manifest/latest-x64-linux.yml`：`version` 是语义版本，产物 URL 路径中的 release id 是 `<version>-<build>`；两个 Linux tarball 位于 `https://storage.googleapis.com/antigravity-public/antigravity-hub/<release>/linux-{x64,arm}/Antigravity.tar.gz`。
 - 表达式把 `version` 与 `build` 分开保存，URL 用 `"${version}-${build}"` 组合；自动更新脚本依赖这两个独立行，改布局时必须同步修改脚本。
 - tarball 是 Electron 应用，根目录名随架构为 `Antigravity-x64` / `Antigravity-arm64`；Nix 会自动把它识别为 `sourceRoot`。
+- 2.42.0 起 tarball 的 Electron 可执行文件从 `antigravity` 改名为 `antigravity-app`；wrapper 仍以 `$out/bin/antigravity` 提供命令。
 - tarball 不带 `.desktop` 和图标；图标从 `resources/app.asar` 里的 `icon.png` 提取，desktop entry 用 `makeDesktopItem` 生成。
 - `chrome-sandbox` 在 Debian 包里是 setuid helper；Nix store 无法保留 setuid，保留一个不可用的 helper 会让 Chromium 退出。安装时删除该文件，让 Electron 使用非特权 user namespace 沙箱，不要加 `--no-sandbox`。
 - Electron 通过 `dlopen` 加载 `libEGL`/`libGL`，不会走可执行文件的 RUNPATH；launch wrapper 把 `libglvnd` 和 `${addDriverRunpath.driverLink}/lib` 加进 `LD_LIBRARY_PATH`。`libnotify`、`libpulseaudio`、`libsecret`、`pipewire` 通过 `runtimeDependencies` 补进 RPATH。

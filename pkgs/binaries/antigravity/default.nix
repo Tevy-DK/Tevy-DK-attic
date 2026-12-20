@@ -55,14 +55,14 @@ let
   arch = if stdenv.hostPlatform.isAarch64 then "arm64" else "x64";
   hash =
     if stdenv.hostPlatform.isAarch64 then
-      "sha256-/B8nEBSfzh9Sw8amBBdVOdcSVLCIl20v+3CLhYktkrE="
+      "sha256-DBIIu72uxVtd8IDwlk0K2RddE+PXDe+C/khY1UnYkXU="
     else
-      "sha256-+AeRJYS1Sz8HV8mybjBb0zjNPHHuKfNBReMkQa4LLN0=";
+      "sha256-PWdjZbr1YgWE3dgeFPJbYtaIb43XUwXsBtKCfL+Jh7I=";
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "antigravity";
-  version = "2.41.3";
-  build = "4519145484713984";
+  version = "2.42.0";
+  build = "6194469217894400";
 
   src = fetchurl {
     url = "https://storage.googleapis.com/antigravity-public/antigravity-hub/${finalAttrs.version}-${finalAttrs.build}/linux-${arch}/Antigravity.tar.gz";
@@ -163,7 +163,10 @@ stdenv.mkDerivation (finalAttrs: {
     # Chromium dlopen()s libEGL/libGL instead of linking them, so the loader
     # cannot use the executable's RUNPATH.  libglvnd provides the dispatch
     # library and driverLink the Mesa vendor drivers.
-    makeWrapper "$out/lib/antigravity/antigravity" "$out/bin/antigravity" \
+    #
+    # 2.42.0 renamed the Electron executable from `antigravity` to
+    # `antigravity-app`; the command remains `antigravity`.
+    makeWrapper "$out/lib/antigravity/antigravity-app" "$out/bin/antigravity" \
       ''${gappsWrapperArgs[@]} \
       --prefix LD_LIBRARY_PATH : "${
         lib.makeLibraryPath [
