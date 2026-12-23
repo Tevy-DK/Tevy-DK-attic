@@ -55,14 +55,14 @@ let
   arch = if stdenv.hostPlatform.isAarch64 then "arm64" else "x64";
   hash =
     if stdenv.hostPlatform.isAarch64 then
-      "sha256-DBIIu72uxVtd8IDwlk0K2RddE+PXDe+C/khY1UnYkXU="
+      "sha256-C8NjdfskAl+Dkb1l3neJ+cCijCb1+AVypQUubLs2p7Q="
     else
-      "sha256-PWdjZbr1YgWE3dgeFPJbYtaIb43XUwXsBtKCfL+Jh7I=";
+      "sha256-M7uzAzvB65cVfRIiALemv98LX8UODlXFo+yksZfzsfY=";
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "antigravity";
-  version = "2.42.0";
-  build = "6194469217894400";
+  version = "2.43.0";
+  build = "5263520628080640";
 
   src = fetchurl {
     url = "https://storage.googleapis.com/antigravity-public/antigravity-hub/${finalAttrs.version}-${finalAttrs.build}/linux-${arch}/Antigravity.tar.gz";
