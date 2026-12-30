@@ -10,13 +10,13 @@ let
   assetArch = if isAarch64 then "arm64" else "x86_64";
   hash =
     if isAarch64 then
-      "sha256-dbubhlFKJnVIc8rcY4L7L2zvLdsZ4QPOm4mdbjoM/ec="
+      "sha256-crQYc0OkzxEBPn/zcQ4Rq1faO/iA7OZCu/k4QR8ZAH0="
     else
-      "sha256-/2Gdk9mEBDQ4/E9lfijC/k+6D2JXK7uX64mhd6Sj2AI=";
+      "sha256-VaqwTo/fGdRnIRk0rgKQoFwGGQ4e5xF5W7dEjb9bAuo=";
 in
 appimageTools.wrapType2 (finalAttrs: {
   pname = "motrix";
-  version = "2.7.2";
+  version = "2.7.3";
 
   src = fetchurl {
     url = "https://github.com/agalwood/Motrix/releases/download/v${finalAttrs.version}/Motrix-${finalAttrs.version}-${assetArch}.AppImage";
